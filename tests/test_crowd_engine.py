@@ -72,4 +72,4 @@ def test_snapshot_reports_partial_data_and_highest_valid_risk():
 def test_empty_snapshot_has_insufficient_data():
     snapshot = assess_snapshot([], now=NOW)
     assert snapshot["summary"]["overall_status"] == "insufficient_data"
-    assert snapshot["is_complete"] is True
+    assert snapshot["is_complete"] is False

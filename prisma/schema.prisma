@@ -18,3 +18,30 @@ model CrowdReading {
   @@index([zone, recordedAt])
   @@map("crowd_readings")
 }
+
+model CrowdAlert {
+  id          String   @id @default(uuid()) @db.Uuid
+  fingerprint String   @unique
+  zone        String
+  severity    String
+  reason      String
+  firstSeenAt DateTime @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt  DateTime @updatedAt @map("last_seen_at") @db.Timestamptz(6)
+
+  @@index([zone, lastSeenAt])
+  @@map("crowd_alerts")
+}
+
+model Incident {
+  id          String    @id @default(uuid()) @db.Uuid
+  zone        String
+  severity    String
+  status      String    @default("open")
+  description String
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@map("incidents")
+}

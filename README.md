@@ -58,12 +58,16 @@ stadiumai/
 ├── data/
 │   └── seed_data.py          # Synthetic data generator (8 stadiums)
 ├── core/
-│   └── crowd_engine.py       # Deterministic crowd-risk assessment
+│   ├── crowd_engine.py       # Deterministic crowd-risk assessment
+│   ├── monitoring.py         # Latest-per-zone monitoring
+│   ├── alerts.py             # Deterministic alert rules
+│   ├── routing.py            # Weighted synthetic-venue routing
+│   └── venue_data.py         # Clearly labelled synthetic graph/zones
 ├── api/
 │   ├── main.py               # FastAPI application
 │   ├── db.py                 # Optional Postgres connectivity and persistence
 │   ├── schemas.py            # Request validation
-│   └── routers/              # Health and crowd endpoints
+│   └── routers/              # Health, crowd, alerts, incidents, routes
 ├── prisma/
 │   └── schema.prisma         # Prisma Postgres crowd-reading schema
 ├── tests/
@@ -99,11 +103,14 @@ streamlit run app.py
 
 ### FastAPI Backend and Prisma Postgres
 
-The API is separate from the existing Streamlit app. Its deterministic
-assessment uses `core/crowd_engine.py` and does not require Groq. `/health`
-does not contact the database. If `DATABASE_URL` is configured, assessments
-are saved to `crowd_readings`; if it is unset, assessment works without
-persistence. `/health/db` reports `not_configured` when the URL is unset.
+The API is separate from the existing Streamlit app. Deterministic assessment
+uses `core/crowd_engine.py` and does not require Groq. The included
+`Synthetic Stadium Demo (not a real venue)` zones, routes, and weights are
+illustrative decision-support data, not a certified emergency-routing system.
+`/health` does not contact the database. If `DATABASE_URL` is unset,
+`POST /crowd/assess` remains available without persistence and reports that
+database persistence is not configured. Persisted monitoring, alert listing,
+and incident tracking require a configured database.
 
 1. Create a Prisma Postgres project using its free tier, then copy its
    **server-side** connection URL. Do not expose this URL to a browser or
@@ -128,23 +135,23 @@ persistence. `/health/db` reports `not_configured` when the URL is unset.
    Node.js and npm are required for `npx`. Use Prisma Postgres's direct
    PostgreSQL connection URL, not a Prisma Accelerate URL.
 
-   Review Prisma's proposed changes before confirming. This schema only adds
-   the `crowd_readings` table and its index; do not use reset or destructive
-   migration commands.
+   Review Prisma's proposed changes before confirming. The schema contains
+   crowd readings, deduplicated alerts, and incidents. Do not use reset or
+   destructive migration commands.
 4. Start the API:
 
    ```bash
    uvicorn api.main:app --reload --env-file .env
    ```
 
-   Open `http://127.0.0.1:8000/docs` for the API schema. For a database-free
-   smoke check, `GET /health` should return `{"status":"ok"}` and
-   `POST /crowd/assess` accepts:
+   Open `http://127.0.0.1:8000/docs` for the API schema. `POST /crowd/assess`
+   accepts a batch of readings and returns one latest assessment per zone,
+   with stale, invalid, and missing monitored zones identified:
 
    ```json
    {
      "readings": [{
-       "zone": "North Gate",
+       "zone": "North Concourse",
        "estimated_count": 420,
        "max_capacity": 500,
        "recorded_at": "2026-12-23T13:55:00Z"
@@ -156,8 +163,16 @@ persistence. `/health/db` reports `not_configured` when the URL is unset.
    five minutes are assessed as stale.
 
    With a configured database, `GET /health/db` checks connectivity and
-   assessments are persisted. Keep the existing Streamlit startup
-   (`streamlit run app.py`) unchanged.
+   readings and deduplicated alerts are persisted. `GET /crowd/latest` returns
+   the latest persisted assessment per zone. `GET /alerts` lists saved alerts.
+   Incidents can be created/listed at `/incidents` and resolved with
+   `PATCH /incidents/{id}/resolve`.
+
+   `POST /routes/calculate` accepts a `start_zone`, optional `destination_exit`,
+   `unavailable_exits`, and `blocked_routes` (direct graph edges). It returns
+   the minimum-weight available route or `status: "no_route"`. All route
+   outputs use synthetic illustrative weights. Keep the existing Streamlit
+   startup (`streamlit run app.py`) unchanged.
 
 ### Streamlit Cloud Deployment
 
