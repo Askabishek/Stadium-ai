@@ -32,7 +32,9 @@ Managing 80,000+ fans across multiple stadiums during the FIFA World Cup present
 | Speech-to-Text | Groq Whisper Large V3 |
 | Text-to-Speech | gTTS |
 | RAG / Semantic Search | Chroma + Sentence-Transformers (all-MiniLM-L6-v2) |
-| Database | SQLite |
+| Main app database | SQLite |
+| API backend | FastAPI |
+| API database | Prisma Postgres |
 | Frontend | Streamlit |
 | Maps | Folium |
 | Charts | Plotly |
@@ -55,9 +57,19 @@ stadiumai/
 │   └── rag_tool.py           # Semantic search with Chroma
 ├── data/
 │   └── seed_data.py          # Synthetic data generator (8 stadiums)
+├── core/
+│   └── crowd_engine.py       # Deterministic crowd-risk assessment
+├── api/
+│   ├── main.py               # FastAPI application
+│   ├── db.py                 # Optional Postgres connectivity and persistence
+│   ├── schemas.py            # Request validation
+│   └── routers/              # Health and crowd endpoints
+├── prisma/
+│   └── schema.prisma         # Prisma Postgres crowd-reading schema
 ├── tests/
 │   └── test_tools.py         # Unit tests (pytest)
 ├── requirements.txt
+├── requirements-api.txt      # Separate FastAPI dependencies
 ├── .env.example
 ├── .gitignore
 └── README.md
@@ -84,6 +96,68 @@ cp .env.example .env
 # Run the app
 streamlit run app.py
 ```
+
+### FastAPI Backend and Prisma Postgres
+
+The API is separate from the existing Streamlit app. Its deterministic
+assessment uses `core/crowd_engine.py` and does not require Groq. `/health`
+does not contact the database. If `DATABASE_URL` is configured, assessments
+are saved to `crowd_readings`; if it is unset, assessment works without
+persistence. `/health/db` reports `not_configured` when the URL is unset.
+
+1. Create a Prisma Postgres project using its free tier, then copy its
+   **server-side** connection URL. Do not expose this URL to a browser or
+   commit it.
+2. Set up Python dependencies and environment:
+
+   ```bash
+   python -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements-api.txt
+   cp .env.example .env
+   ```
+
+   Replace the placeholder in `.env` with the database URL. To run the API
+   without database persistence, clear the `DATABASE_URL` value.
+3. From the repository root, create/update the Prisma-managed table:
+
+   ```bash
+   npx --yes prisma@6.19.0 db push --skip-generate --schema prisma/schema.prisma
+   ```
+
+   Node.js and npm are required for `npx`. Use Prisma Postgres's direct
+   PostgreSQL connection URL, not a Prisma Accelerate URL.
+
+   Review Prisma's proposed changes before confirming. This schema only adds
+   the `crowd_readings` table and its index; do not use reset or destructive
+   migration commands.
+4. Start the API:
+
+   ```bash
+   uvicorn api.main:app --reload --env-file .env
+   ```
+
+   Open `http://127.0.0.1:8000/docs` for the API schema. For a database-free
+   smoke check, `GET /health` should return `{"status":"ok"}` and
+   `POST /crowd/assess` accepts:
+
+   ```json
+   {
+     "readings": [{
+       "zone": "North Gate",
+       "estimated_count": 420,
+       "max_capacity": 500,
+       "recorded_at": "2026-12-23T13:55:00Z"
+     }]
+   }
+   ```
+
+   Supply a current UTC timestamp when trying the example; readings older than
+   five minutes are assessed as stale.
+
+   With a configured database, `GET /health/db` checks connectivity and
+   assessments are persisted. Keep the existing Streamlit startup
+   (`streamlit run app.py`) unchanged.
 
 ### Streamlit Cloud Deployment
 

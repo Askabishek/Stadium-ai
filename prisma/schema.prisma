@@ -1,0 +1,20 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model CrowdReading {
+  id             String   @id @default(uuid()) @db.Uuid
+  zone           String
+  estimatedCount Int      @map("estimated_count")
+  maxCapacity    Int      @map("max_capacity")
+  recordedAt     DateTime @map("recorded_at") @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([zone, recordedAt])
+  @@map("crowd_readings")
+}
