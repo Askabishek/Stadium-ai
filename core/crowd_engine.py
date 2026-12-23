@@ -132,7 +132,7 @@ def assess_snapshot(
                 else "normal"
             ),
         },
-        "is_complete": len(valid) == len(zones),
+        "is_complete": bool(zones) and len(valid) == len(zones),
         "disclaimer": (
             "Decision support based on supplied readings; not a substitute for "
             "on-site staff judgment or certified safety systems."
